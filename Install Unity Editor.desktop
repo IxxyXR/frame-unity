@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Unity Editor
+Comment=Set up the Linux Editor on Steam Frame
+Icon=applications-development
+Terminal=false
+Exec=/usr/bin/python3 -c "import os,sys,urllib.parse as u; p=u.urlsplit(sys.argv[1]); f=u.unquote(p.path) if p.scheme=='file' else sys.argv[1]; os.execl(sys.executable,sys.executable,os.path.join(os.path.dirname(f),'app.py'),'setup')" %k

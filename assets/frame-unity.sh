@@ -1,0 +1,31 @@
+#!/bin/bash
+set -eu
+cd -- "${FRAME_UNITY_ROOT:-$(dirname "$(readlink -f "$0")")}"
+common="$HOME/.local/share/Steam/steamapps/common"
+export FEX_ROOTFS=/usr/share/guestos/fex-mesa FEX_PORTABLE=1
+export DISPLAY="${DISPLAY:-:1}"
+XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export XDG_RUNTIME_DIR
+export VK_DRIVER_FILES="$FEX_ROOTFS/usr/share/vulkan/icd.d/freedreno_icd.x86_64.json"
+gtk=( "$common"/SteamLinuxRuntime_sniper/var/tmp-*/usr/lib/x86_64-linux-gnu/libgtk-3.so.0 )
+test -f "${gtk[0]}" || { echo "Steam Linux Runtime sniper GTK libraries missing" >&2; exit 1; }
+lib="$(dirname "${gtk[0]}")"
+export FEX_ENV="LD_LIBRARY_PATH=/usr/lib:$lib:$lib/pulseaudio:$PWD/Editor"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/frame-unity"
+mkdir -p "$cache"
+export GDK_PIXBUF_MODULE_FILE="$cache/loaders.cache"
+export XDG_DATA_DIRS="${lib%/lib/*}/share:/usr/local/share:/usr/share"
+pix="$lib/gdk-pixbuf-2.0"
+"$common/FEX-Emu/usr/bin/FEX" "$pix/gdk-pixbuf-query-loaders" "$pix"/2.10.0/loaders/*.so > "$GDK_PIXBUF_MODULE_FILE.$$.tmp"
+grep -q libpixbufloader-png "$GDK_PIXBUF_MODULE_FILE.$$.tmp"
+mv "$GDK_PIXBUF_MODULE_FILE.$$.tmp" "$GDK_PIXBUF_MODULE_FILE"
+export GDK_BACKEND=x11
+ulimit -c 0
+target="$PWD/Editor/Unity"
+if [[ ${1:-} == --cli ]]; then
+    shift
+    target="$PWD/hub/usr/lib/unityhub/unity"
+    export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+fi
+exec "$common/FEX-Emu/usr/bin/FEX" "$target" "$@"
+
