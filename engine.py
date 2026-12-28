@@ -200,7 +200,10 @@ def integrate():
         for name in PACK:
             source = SRC / name
             atomic(APP / name, source.read_text(), 0o755 if name.endswith(".sh") else 0o644)
-    atomic(APP / "steam-launch", '#!/bin/bash\nexec /usr/bin/python3 "$HOME/.local/share/frame-unity/app/app.py" last\n', 0o755)
+    for filename, action in (("steam-launch", "last"), ("steam-setup", "manage")):
+        script = ('#!/bin/bash\nunset LD_PRELOAD LD_LIBRARY_PATH VK_INSTANCE_LAYERS\n'
+                  'exec /usr/bin/python3 "$HOME/.local/share/frame-unity/app/app.py" ' + action + '\n')
+        atomic(APP / filename, script, 0o755)
     desktop("launch", "Unity Editor (Frame)")
     desktop("manage", "Unity Editor Setup (Frame)")
 

@@ -158,7 +158,7 @@ def register(state, record):
 
 def setup(state):
     if sys.platform != "linux" or platform.machine() not in ("aarch64", "arm64"):
-        raise RuntimeError("Run this installer in Desktop Mode on the ARM64 Steam Frame.")
+        raise RuntimeError("Run this installer on the ARM64 Steam Frame.")
     if sys.version_info < (3, 12):
         raise RuntimeError("Python 3.12 or later is required.")
     missing = e.check_runtime()
@@ -174,19 +174,19 @@ def setup(state):
         version = ui.entry("Exact Linux Editor version. Other versions are experimental.", e.DEFAULT)
         base = ui.directory("Select storage for Editor files. Allow about 20 GiB.")
         if not ui.ask(f"Download Unity {version} and Hub 4.0.4 into a new folder under\n{base}?\n"
-                      "The launcher will also be installed in your KDE application menu."):
+                      "The launcher will reuse the last selected project."):
             return
         with ui.busy() as progress:
             progress("Checking release and free space…")
             record = e.install(base, version, progress)
     else:
         root = ui.directory("Select the folder containing Editor and hub") if choice == "adopt" else choice
-        if not ui.ask(f"Run the Editor and CLI from this trusted installation and add KDE shortcuts?\n{root}"):
+        if not ui.ask(f"Run the Editor and CLI from this trusted installation and set up the launcher?\n{root}"):
             return
         record = {"root": str(root.resolve()), "version": e.probe(root)}
     register(state, record)
-    ui.message("Setup complete. Search KDE for Unity Editor (Frame) or Unity Editor Setup (Frame). "
-               "Use Licensing for a new install. Add the Steam shortcut from Setup after exiting Steam.")
+    ui.message("Setup complete. Use Licensing for a new install, then open or create a project. "
+               "The Steam launcher reopens your last selected project.")
     manage(state)
 
 
@@ -287,7 +287,7 @@ def uninstall(state):
         file = e.APPLICATIONS / ("frame-unity-" + action + ".desktop")
         if file.is_file() and "X-Frame-Unity=true" in file.read_text().splitlines():
             file.unlink()
-    for name in (*e.PACK, "steam-launch"):
+    for name in (*e.PACK, "steam-launch", "steam-setup"):
         (e.APP / name).unlink(missing_ok=True)
     (e.DATA / "unity-dialogs").unlink(missing_ok=True)
     e.STATE.unlink()
@@ -300,7 +300,7 @@ def manage(state):
         rec = current(state)
         action = ui.select("Unity " + rec["version"] + "  ·  " + rec["root"], [
             ("launch", "Open or create a project"), ("license", "Licensing"),
-            ("add", "Add Steam library shortcut"), ("remove", "Remove Steam shortcut"),
+            *([("add", "Add offline Steam shortcut"), ("remove", "Remove offline Steam shortcut")] if not os.getenv("SteamAppId") else []),
             ("update", "Install another version or reinstall"), ("switch", "Switch Editor"),
             ("repair", "Check runtime and repair launchers"), ("logs", "Show logs"),
             ("dialog", ("Disable" if state.get("dialogs") else "Enable") + " experimental dialog helper"),

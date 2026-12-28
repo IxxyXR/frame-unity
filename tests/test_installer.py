@@ -217,3 +217,35 @@ class Sandbox(unittest.TestCase):
             app.signin({"root":str(self.root)})
             choice.assert_called_once()
         self.assertFalse((self.root/"login.log").exists())
+
+    def test_live_shortcut_match_is_path_specific(self):
+        import frame_control as fc
+        exe = "/home/test/.local/share/frame-unity/app/steam-launch"
+        row = dict(exe='"' + exe + '"', name="Unity Editor (Frame)")
+        self.assertEqual(fc.match([row], row["name"], exe), row)
+        self.assertIsNone(fc.match([], row["name"], exe))
+        with self.assertRaises(RuntimeError):
+            fc.match([row], row["name"], "/some/other/editor")
+        with self.assertRaises(RuntimeError):
+            fc.match([row, row], row["name"], exe)
+
+    def test_frame_control_payload_and_entries(self):
+        import frame_control as fc
+        import zipfile
+        with zipfile.ZipFile(io.BytesIO(fc.payload())) as bundle:
+            self.assertEqual(set(bundle.namelist()), set(e.PACK))
+            self.assertNotIn("settings.json", bundle.namelist())
+        e.integrate()
+        for name, action in (("steam-launch", "last"), ("steam-setup", "manage")):
+            path = self.app / name
+            self.assertTrue(os.access(path, os.X_OK))
+            self.assertIn("unset LD_PRELOAD", path.read_text())
+            self.assertTrue(path.read_text().strip().endswith(action))
+
+    def test_steam_overlay_excluded_from_editor(self):
+        self.fake()
+        (self.root / "Editor/Unity").write_text(
+            '#!/bin/bash\ntest -z "${VK_INSTANCE_LAYERS-}" && test -z "${LD_LIBRARY_PATH-}"\n')
+        args, env = app.command({"root":str(self.root)})
+        env.update(SteamAppId="123", VK_INSTANCE_LAYERS="steam", LD_LIBRARY_PATH="/steam")
+        sp.run(args, env=env, check=True)

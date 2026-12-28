@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libarchive-tools libx11-dev shellcheck desktop-file-utils
       - run: python3 -m unittest discover -s tests -v
-      - run: shellcheck install.sh assets/frame-unity.sh
+      - run: shellcheck install.sh assets/frame-unity.sh 'Install via Frame Control.command'
       - run: cc -Wall -Wextra -Werror -fsyntax-only assets/unity-dialogs.c
       - run: desktop-file-validate 'Install Unity Editor.desktop'
       - run: python3 package.py

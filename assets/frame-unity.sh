@@ -1,5 +1,12 @@
 #!/bin/bash
 set -eu
+# Keep Steam's native overlay libraries out of the x86-64 Editor and its helpers.
+if [[ -n ${SteamAppId:-} ]]; then
+    unset LD_PRELOAD LD_LIBRARY_PATH VK_INSTANCE_LAYERS
+fi
+# Use conservative memory ordering for translated managed code.
+export FEX_TSOENABLED=1 FEX_VECTORTSOENABLED=1 FEX_MEMCPYSETTSOENABLED=1
+export DOTNET_TieredCompilation=0
 cd -- "${FRAME_UNITY_ROOT:-$(dirname "$(readlink -f "$0")")}"
 common="$HOME/.local/share/Steam/steamapps/common"
 export FEX_ROOTFS=/usr/share/guestos/fex-mesa FEX_PORTABLE=1

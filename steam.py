@@ -97,7 +97,7 @@ def modify(data, launcher, remove=False):
 
 def change(path, launcher, remove=False):
     if running():
-        raise RuntimeError("Exit Steam completely in Desktop Mode, then try again. Steam was left running.")
+        raise RuntimeError("Use the Frame Control installer while Steam is running. Steam was left running.")
     if path.is_symlink():
         raise ValueError("Cannot safely edit a symlinked shortcuts file")
     old = path.read_bytes() if path.exists() else ROOT + END
