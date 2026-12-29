@@ -49,6 +49,54 @@ class Sandbox(unittest.TestCase):
             path.write_text("#!/bin/bash\n" + content + "\n")
             path.chmod(0o755)
 
+    def test_arm_dispatch_preserves_arguments(self):
+        arm = self.base / "native tools"
+        for name in ("dotnet", "original/dotnet"):
+            tool = arm / name
+            tool.parent.mkdir(exist_ok=True, parents=True)
+            tool.write_text('#!/bin/bash\nprintf "%s\\n" "$0" "$@"\n')
+            tool.chmod(0o755)
+
+        def dispatch(*args):
+            return sp.check_output(["bash", str(e.SRC / "assets/dotnet.sh"), *args],
+                                   env=dict(os.environ, FRAME_UNITY_ARM=str(arm)), text=True).splitlines()
+
+        bp = "/Unity Tools/ScriptCompilationBuildProgram.exe"
+        self.assertEqual(dispatch(bp, "my project"), [str(arm / "dotnet"), bp, "my project"])
+        for name in ("csc.dll", "VBCSCompiler.dll"):
+            self.assertEqual(dispatch("exec", "/sdk/Roslyn/bincore/" + name, "@file name.rsp"),
+                             [str(arm / "dotnet"), "exec", str(arm / "sdk/8.0.318/Roslyn/bincore" / name),
+                              "@file name.rsp"])
+        self.assertEqual(dispatch("exec", "/other.dll"), [str(arm / "original/dotnet"), "exec", "/other.dll"])
+
+    def test_arm_rejects_wrong_version_before_download(self):
+        with patch.object(e, "fetch") as fetch, self.assertRaises(RuntimeError):
+            e.prepare_arm({"root": str(self.root), "version": "6000.3.0f1"}, print)
+        fetch.assert_not_called()
+
+    def test_arm_is_opt_in(self):
+        self.fake()
+        folder = e.minimal(self.root / "FrameMinimal", e.DEFAULT)
+        state = {}
+        app.register(state, {"version": e.DEFAULT, "root": str(self.root)})
+        with patch.dict(os.environ, FRAME_UNITY_ARM="ignored"), patch.object(e, "prepare_arm") as prep:
+            app.launch(state, folder)
+        prep.assert_not_called()
+
+    def test_arm_toggle_survives_reload(self):
+        self.fake()
+        state = {}
+        app.register(state, {"version": e.DEFAULT, "root": str(self.root)})
+        for enabled in (True, False):
+            with patch.object(ui, "select", side_effect=["arm", "close"]), \
+                    patch.object(ui, "ask", return_value=True), patch.object(ui, "message"), \
+                    patch.object(ui, "busy"), patch.object(e, "prepare_arm") as prepare:
+                app.manage(e.load())
+            self.assertEqual(prepare.call_count, int(enabled))
+            saved = e.load()
+            self.assertEqual(saved["active"]["arm_build"], enabled)
+            self.assertEqual(saved["editors"][0]["arm_build"], enabled)
+
     def test_reuse_launch_uninstall(self):
         self.fake()
         folder = e.minimal(self.root / "FrameMinimal", e.DEFAULT)

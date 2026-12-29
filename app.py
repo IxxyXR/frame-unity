@@ -209,6 +209,19 @@ def choose_project(state):
     return choice
 
 
+def owns_window(pid, launcher):
+    # bubblewrap stays alive as the parent of the Editor.
+    while pid > 1:
+        if pid == launcher:
+            return True
+        try:
+            status = Path(f"/proc/{pid}/status").read_text()
+            pid = int(re.search(r"^PPid:\s*(\d+)", status, re.M)[1])
+        except (OSError, TypeError):
+            return False
+    return False
+
+
 def watch_dialogs(proc):
     if not (e.DATA / "unity-dialogs").exists():
         return
@@ -218,7 +231,8 @@ def watch_dialogs(proc):
         listing = sp.run(["xwininfo", "-root", "-tree"], capture_output=True, text=True)
         for win in re.findall(r'^\s*(0x[\da-f]+) "Unity - .*? - Unity [0-9]', listing.stdout, re.M):
             info = sp.run(["xprop", "-id", win, "_NET_WM_PID"], capture_output=True, text=True)
-            if info.stdout.strip().endswith("= " + str(proc.pid)):
+            pid = re.search(r"= (\d+)\s*$", info.stdout)
+            if pid and owns_window(int(pid[1]), proc.pid):
                 return sp.Popen([str(e.DATA / "unity-dialogs"), win])
         time.sleep(1)
 
@@ -237,6 +251,9 @@ def launch(state, folder=None):
     log = e.DATA / "Editor.log"
     args, env = command(rec, "-force-vulkan", "--burst-disable-compilation",
                         "-job-worker-count", "2", "-projectPath", str(folder), "-logFile", str(log))
+    env.pop("FRAME_UNITY_ARM", None)
+    if rec.get("arm_build"):
+        env["FRAME_UNITY_ARM"] = e.prepare_arm(rec, print)
     e.remember(state, folder)
     with (e.DATA / "startup.log").open("w") as out:
         proc = sp.Popen(args, env=env, stdout=out, stderr=sp.STDOUT)
@@ -303,6 +320,7 @@ def manage(state):
             *([("add", "Add offline Steam shortcut"), ("remove", "Remove offline Steam shortcut")] if not os.getenv("SteamAppId") else []),
             ("update", "Install another version or reinstall"), ("switch", "Switch Editor"),
             ("repair", "Check runtime and repair launchers"), ("logs", "Show logs"),
+            ("arm", ("Disable" if rec.get("arm_build") else "Enable") + " experimental ARM64 compilation and XML fix"),
             ("dialog", ("Disable" if state.get("dialogs") else "Enable") + " experimental dialog helper"),
             ("uninstall", "Uninstall"), ("close", "Close")])
         try:
@@ -328,6 +346,21 @@ def manage(state):
                 ui.message("Launchers refreshed. Editor and CLI checks passed for " + version)
             elif action == "logs":
                 sp.Popen(["xdg-open", str(e.DATA)])
+            elif action == "arm":
+                enable = not rec.get("arm_build")
+                if enable:
+                    if not ui.ask("Download Microsoft .NET and Roslyn for ARM64 (about 250 MB)? "
+                                  "This also changes the XML library used by the Editor. "
+                                  "Experimental. Other importers may fail."):
+                        continue
+                    with ui.busy() as progress:
+                        e.prepare_arm(rec, progress)
+                rec["arm_build"] = enable
+                for item in state.get("editors", []):
+                    if item["root"] == rec["root"]:
+                        item["arm_build"] = enable
+                e.save(state)
+                ui.message("Changed for the next launch of this Editor.")
             elif action == "dialog":
                 toggle(state)
             elif action == "uninstall" and uninstall(state):

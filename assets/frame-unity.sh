@@ -33,6 +33,18 @@ if [[ ${1:-} == --cli ]]; then
     shift
     target="$PWD/hub/usr/lib/unityhub/unity"
     export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+elif [[ -n ${FRAME_UNITY_ARM:-} ]]; then
+    arm=$FRAME_UNITY_ARM
+    sdk=$PWD/Editor/Data/DotNetSdk
+    test -f "$lib/libxml2.so.2" || { echo "Missing sniper libxml2" >&2; exit 1; }
+    for alias in libxml2.so libxml2.so.16; do
+        ln -sfnT "$lib/libxml2.so.2" "$arm/xml/$alias"
+    done
+    export FEX_ENV="LD_LIBRARY_PATH=$arm/xml:/usr/lib:$lib:$lib/pulseaudio:$PWD/Editor"
+    export DOTNET_PROCESSOR_COUNT=1 BEE_BUILD_THREADS=2
+    exec bwrap --bind / / --dev-bind /dev /dev --proc /proc \
+        --ro-bind "$sdk" "$arm/original" --ro-bind "$arm/dispatch" "$sdk/dotnet" \
+        "$common/FEX-Emu/usr/bin/FEX" "$target" "$@"
 fi
 exec "$common/FEX-Emu/usr/bin/FEX" "$target" "$@"
 

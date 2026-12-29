@@ -26,7 +26,7 @@ API = "https://services.api.unity.com/unity/editor/release/v1/releases"
 HUB = "https://hub.unity3d.com/linux/repos/deb/pool/main/u/unity/unityhub_amd64/UnityHubSetup-4.0.4-amd64.deb"
 SHA = "83e7ecf87b628e1dccab1e3f09090ef0d7dd777d705f61ff8430e57189d24009"
 PACK = ("app.py", "engine.py", "steam.py", "ui.py", "LICENSE", "README.md",
-        "assets/frame-unity.svg", "assets/frame-unity.sh", "assets/unity-dialogs.c")
+        "assets/dotnet.sh", "assets/frame-unity.svg", "assets/frame-unity.sh", "assets/unity-dialogs.c")
 MARK = ".frame-unity-owner"
 
 
@@ -215,3 +215,39 @@ def managed(record):
     return bool(re.fullmatch("[a-f0-9]{32}", token) and not root.is_symlink()
                 and root.name == f"Frame-Unity-{record['version']}-{token[:8]}"
                 and marker.is_file() and not marker.is_symlink() and marker.read_text() == token)
+
+
+# Matched to the SDK in the 6000.6.0f1 Linux Editor.
+ARM_COMPONENTS = (
+    ("Runtime/8.0.21/dotnet-runtime-8.0.21-linux-arm64.tar.gz",
+     "7eaeadbcca169b2fdd2ba078c242b775d17be887f0e058b936dd6f872c1b7ab3260a6852e398b84f4c9165d0f55bb0fcdebf8b3de26ff980ab7d3a43d320bd45", []),
+    ("Sdk/8.0.318/dotnet-sdk-8.0.318-linux-arm64.tar.gz",
+     "a311aef425e6c2893747fd895f8004b40fedd6c8aad7bd1902fd23e42a5373096aef92830036afb6b25a6802ee499066a869d7a8cbea4fd82b154bc7069a0944", ["./sdk/8.0.318/Roslyn/bincore"]),
+)
+
+
+def prepare_arm(record, progress):
+    sdk = Path(record["root"]) / "Editor/Data/DotNetSdk"
+    if (record["version"] != "6000.6.0f1" or not (sdk / "sdk/8.0.318").is_dir()
+            or not (sdk / "dotnet").is_file() or not shutil.which("bwrap")):
+        raise RuntimeError("Requires Unity 6000.6.0f1 with SDK 8.0.318 and bubblewrap.")
+    dest = DATA / "arm-8.0.21-roslyn-8.0.318"
+    if not dest.exists():
+        with tempfile.TemporaryDirectory(dir=DATA) as temp:
+            stage = Path(temp) / "arm"
+            stage.mkdir()
+            archive = Path(temp) / "download.tar.gz"
+            for component, digest, members in ARM_COMPONENTS:
+                progress("Downloading and checking Microsoft " + component.split("/")[0] + "…")
+                fetch("https://builds.dotnet.microsoft.com/dotnet/" + component, archive, "sha512", digest)
+                sp.run(["bsdtar", "-xf", str(archive), "-C", str(stage), *members], check=True)
+                archive.unlink()
+            sp.run([str(stage / "dotnet"), str(stage / "sdk/8.0.318/Roslyn/bincore/csc.dll"),
+                    "-version"], check=True)
+            stage.rename(dest)
+    if not (dest / "sdk/8.0.318/Roslyn/bincore/csc.dll").is_file() or not (dest / "dotnet").is_file():
+        raise RuntimeError(f"Incomplete ARM installation at {dest}")
+    (dest / "original").mkdir(exist_ok=True)
+    (dest / "xml").mkdir(exist_ok=True)
+    atomic(dest / "dispatch", (SRC / "assets/dotnet.sh").read_text(), 0o755)
+    return str(dest)
