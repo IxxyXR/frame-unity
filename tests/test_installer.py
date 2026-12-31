@@ -130,6 +130,17 @@ class Sandbox(unittest.TestCase):
             ilpp.prepare(self.root / "sdk", self.root)
         self.assertFalse((self.root / "ilpp-6000.6.0f1").exists())
 
+    def test_arm_helpers_export_path_when_missing(self):
+        host = self.base / "dotnet"
+        host.write_text('#!/bin/bash\n/usr/bin/env | grep "^PATH="\nuname -s\n')
+        host.chmod(0o755)
+        for script in ("dotnet.sh", "ilpp.sh"):
+            result = sp.check_output(["/bin/bash", str(e.SRC / "assets" / script),
+                                      "/Tools/ScriptCompilationBuildProgram.exe"],
+                                     env={"FRAME_UNITY_ARM": str(self.base)}, text=True)
+            self.assertTrue(result.startswith("PATH=/usr/bin:/bin"))
+            self.assertIn(os.uname().sysname, result)
+
     def test_reuse_launch_uninstall(self):
         self.fake()
         folder = e.minimal(self.root / "FrameMinimal", e.DEFAULT)

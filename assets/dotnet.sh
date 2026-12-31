@@ -1,5 +1,7 @@
 #!/bin/bash
 set -eu
+# Some headset sessions omit PATH. Export it for Bee's native child processes.
+export PATH="/usr/bin:/bin${PATH:+:$PATH}"
 unset LD_LIBRARY_PATH LD_PRELOAD
 arm=${FRAME_UNITY_ARM:?}
 case "${1:-}" in

@@ -1,5 +1,7 @@
 #!/bin/bash
 set -eu
+# Some headset sessions omit PATH. Export it for Bee's native child processes.
+export PATH="/usr/bin:/bin${PATH:+:$PATH}"
 # Keep Steam's native overlay libraries out of the x86-64 Editor and its helpers.
 if [[ -n ${SteamAppId:-} ]]; then
     unset LD_PRELOAD LD_LIBRARY_PATH VK_INSTANCE_LAYERS
