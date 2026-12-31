@@ -1,0 +1,5 @@
+*.so
+*.so.1
+/layer/force.c
+/LICENSE-*
+/THIRD_PARTY_NOTICES.md
