@@ -5,7 +5,7 @@ This runs Unity’s Linux x86-64 Editor through FEX on Steam Frame. It is indepe
 
 ## Experimental VR starter
 
-The optional [Frame VR Starter](vr-starter/README.md) generates an empty URP project with a single XR camera and its own Linux desktop launcher. It uses LinuxXR and the Input System without XR Interaction Toolkit. The Mac Editor validated the scene. Steam Frame Play Mode validation is pending. The starter requires a separate native build and is available in the source checkout.
+The optional [Frame VR Starter](vr-starter/README.md) generates an empty URP project with a single XR camera and its own Linux desktop launcher. It uses LinuxXR and the Input System without XR Interaction Toolkit. The Mac Editor validated the scene. Steam Frame Play Mode validation is pending. The [current download](https://github.com/IxxyXR/frame-unity/archive/refs/heads/main.zip) includes the prebuilt Linux libraries and their [licenses and sources](vr-starter/THIRD_PARTY_NOTICES.md). Install the Editor first, then follow the starter guide on the Frame. The Mac installer does not transfer the optional starter.
 
 ## Install from a Mac with Frame Control
 

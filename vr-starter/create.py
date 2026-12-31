@@ -84,6 +84,7 @@ def generate(archive, root):
                     text = change(text, "m_" + key, value)
             write(name, text)
     shutil.copytree(HERE / "Assets", root / "Assets", dirs_exist_ok=True)
+    shutil.copy2(HERE / "libopenxr_loader.so.1", root / "Assets/LinuxXR/Plugins/Linux/x86_64")
     write(".gitignore", "/Library/\n/Temp/\n/Logs/\n/obj/\n/UserSettings/\n")
 
 
