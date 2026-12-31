@@ -26,7 +26,7 @@ API = "https://services.api.unity.com/unity/editor/release/v1/releases"
 HUB = "https://hub.unity3d.com/linux/repos/deb/pool/main/u/unity/unityhub_amd64/UnityHubSetup-4.0.4-amd64.deb"
 SHA = "83e7ecf87b628e1dccab1e3f09090ef0d7dd777d705f61ff8430e57189d24009"
 PACK = ("app.py", "engine.py", "steam.py", "ui.py", "LICENSE", "README.md",
-        "assets/dotnet.sh", "assets/frame-unity.svg", "assets/frame-unity.sh", "assets/unity-dialogs.c")
+        "ilpp.py", "assets/ilpp.sh", "assets/dotnet.sh", "assets/frame-unity.svg", "assets/frame-unity.sh", "assets/unity-dialogs.c")
 MARK = ".frame-unity-owner"
 
 
@@ -250,4 +250,7 @@ def prepare_arm(record, progress):
     (dest / "original").mkdir(exist_ok=True)
     (dest / "xml").mkdir(exist_ok=True)
     atomic(dest / "dispatch", (SRC / "assets/dotnet.sh").read_text(), 0o755)
+    import ilpp
+    ilpp.prepare(sdk, dest)
+    atomic(dest / "run-ilpp", (SRC / "assets/ilpp.sh").read_text(), 0o755)
     return str(dest)

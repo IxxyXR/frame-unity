@@ -42,7 +42,9 @@ elif [[ -n ${FRAME_UNITY_ARM:-} ]]; then
     done
     export FEX_ENV="LD_LIBRARY_PATH=$arm/xml:/usr/lib:$lib:$lib/pulseaudio:$PWD/Editor"
     export DOTNET_PROCESSOR_COUNT=1 BEE_BUILD_THREADS=2
+    runner=$PWD/Editor/Data/Tools/BuildPipeline/Compilation/Unity.ILPP.Runner/Unity.ILPP.Runner
     exec bwrap --bind / / --dev-bind /dev /dev --proc /proc \
+        --ro-bind "$arm/run-ilpp" "$runner" \
         --ro-bind "$sdk" "$arm/original" --ro-bind "$arm/dispatch" "$sdk/dotnet" \
         "$common/FEX-Emu/usr/bin/FEX" "$target" "$@"
 fi

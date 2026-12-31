@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import app
 import engine as e
+import ilpp
 import steam
 import ui
 
@@ -96,6 +97,38 @@ class Sandbox(unittest.TestCase):
             saved = e.load()
             self.assertEqual(saved["active"]["arm_build"], enabled)
             self.assertEqual(saved["editors"][0]["arm_build"], enabled)
+
+    def test_ilpp_managed_copy_preserves_original(self):
+        image = bytearray(1024)
+        image[:2] = b"MZ"
+        struct.pack_into("<I", image, 60, 64)
+        struct.pack_into("<4sHH", image, 64, b"PE\0\0", 0xFD1D, 1)
+        struct.pack_into("<H", image, 84, 240)
+        struct.pack_into("<H", image, 88, 0x20B)
+        struct.pack_into("<I", image, 312, 4096)
+        struct.pack_into("<III", image, 340, 4096, 512, 512)
+        struct.pack_into("<I", image, 512, 72)
+        struct.pack_into("<I", image, 528, 4)
+        struct.pack_into("<II", image, 576, 4224, 16)
+        image[640:644] = b"RTR\0"
+        original = bytes(image)
+        result = ilpp.managed_copy(image)
+        self.assertEqual(image, original)
+        self.assertEqual(result[576:584], bytes(8))
+        self.assertEqual(struct.unpack_from("<H", result, 68)[0], 0xAA64)
+        self.assertEqual(result[640:], original[640:])
+        for offset in (0, 64, 68, 104, 512, 640):
+            damaged = bytearray(original)
+            damaged[offset] ^= 1
+            with self.assertRaises(ValueError):
+                ilpp.managed_copy(damaged)
+
+    def test_ilpp_rejects_incomplete_input(self):
+        with self.assertRaises(ValueError):
+            ilpp.managed_copy(b"MZ")
+        with self.assertRaises(RuntimeError):
+            ilpp.prepare(self.root / "sdk", self.root)
+        self.assertFalse((self.root / "ilpp-6000.6.0f1").exists())
 
     def test_reuse_launch_uninstall(self):
         self.fake()
